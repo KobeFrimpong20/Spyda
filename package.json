@@ -1,0 +1,27 @@
+{
+  "name": "spyda",
+  "version": "1.0.0",
+  "description": "a web crawler utility that makes the internet legible to agents",
+  "main": "index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "run": "tsx src/index.ts",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "author": "kobesfrimpong",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/turndown": "^5.0.6",
+    "turndown": "^7.2.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "node-html-parser": "^9.0.22"
+  }
+}
