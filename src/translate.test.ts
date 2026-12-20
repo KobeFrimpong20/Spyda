@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { translate } from './index.js'
+import { translate } from "./translate.js"
 
 describe("html to markdown", () => {
     it("converts strong tags to bold markdown", () => {
