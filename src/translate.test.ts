@@ -2,16 +2,32 @@ import { describe, expect, it } from "vitest"
 import { translate } from "./translate.js"
 
 describe("html to markdown", () => {
-    it("converts html text to markdown", () => {
-        const strong = "<strong>text</strong>"
-        const em = "<em>text</em>"
-        const nested = "<strong><em>first</em>root<em>second</em></strong>"
-        const unknown = "<unknown>text</unknown>"
-        const noTag = "text"
-        expect(translate(strong)).toEqual("**text**")
-        expect(translate(em)).toEqual("*text*")
-        expect(translate(nested)).toEqual("***first*root*second***")
-        expect(translate(unknown)).toEqual("text")
-        expect(translate(noTag)).toEqual("text")
+    const cases = [
+        ["<strong>bold</strong>", "**bold**"],
+        ["<b>bold</b>", "**bold**"],
+        ["<em>italic</em>", "*italic*"],
+        ["<i>italic</i>", "*italic*"],
+        ["<del>removed</del>", "~~removed~~"],
+        ["<s>strike</s>", "~~strike~~"],
+        ["<code>const x = 1</code>", "`const x = 1`"],
+        ["<h1>Title</h1>", "# Title"],
+        ["<h2>Subtitle</h2>", "## Subtitle"],
+        ["<h3>Section</h3>", "### Section"],
+        ["<p>paragraph</p>", "paragraph"],
+        ["<p>first</p><p>second</p>", "first\n\nsecond"],
+        ["<h1>Title</h1><p>Body</p>", "# Title\n\nBody"],
+        ["<blockquote>quote</blockquote>", "> quote"],
+        ["<pre>line 1\nline 2</pre>", "```\nline 1\nline 2\n```"],
+        ["line 1<br>line 2", "line 1\nline 2"],
+        ["<p>above</p><hr><p>below</p>", "above\n\n---\n\nbelow"],
+        ["<strong>bold</strong><em>italic</em>", "**bold***italic*"],
+        ["<strong><em>italic and bold</em>bold<em>italic and bold</em></strong>",
+            "***italic and bold*bold*italic and bold***"],
+        ["", ""],
+        ["text", "text"],
+    ]
+
+    it.each(cases)("converts %s to %s", (html, expected) => {
+        expect(translate(html)).toBe(expected)
     })
 })
