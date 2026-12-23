@@ -25,6 +25,13 @@ describe("html to markdown", () => {
             "***italic and bold*bold*italic and bold***"],
         ["", ""],
         ["text", "text"],
+        ["<p>\n    Hello\n    <b>world</b>\n</p>", "Hello **world**"],
+        ["<p><b>bold</b> <i>italic</i></p>", "**bold** *italic*"],
+        ["<pre><code>if (x) {\n    y()\n}</code></pre>", "```\nif (x) {\n    y()\n}\n```"],
+        ["<p>first</p>\n<p>second</p>", "first\n\nsecond"],
+        ["<div>\n  <h1>Title</h1>\n  <p>Body</p>\n</div>", "# Title\n\nBody"],
+        ["<pre><code>x = 1\n</code></pre>", "```\nx = 1\n```"],
+        ["<pre>\nline\n</pre>", "```\nline\n```"],
     ]
 
     it.each(cases)("converts %s to %s", (html, expected) => {
