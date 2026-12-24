@@ -1,5 +1,5 @@
 import { parse, HTMLElement, TextNode, type Node } from "node-html-parser"
-import { BLOCK_TAGS, HTML_HANDLERS, type TranslateContext } from "./htmlMappings.js"
+import { HTML_MAPPINGS, type TagMapping, type TranslateContext } from "./htmlMappings.js"
 
 const PARSE_OPTIONS = {
     blockTextElements: {
@@ -20,8 +20,15 @@ export function translate(html: string): string {
     return translateNode(root, {}).trim()
 }
 
+function getMapping(node: Node | undefined): TagMapping | undefined {
+    if (node instanceof HTMLElement && node.tagName && Object.hasOwn(HTML_MAPPINGS, node.tagName)) {
+        return HTML_MAPPINGS[node.tagName]
+    }
+    return undefined
+}
+
 function isBlockElement(node: Node | undefined): boolean {
-    return node instanceof HTMLElement && BLOCK_TAGS.has(node.tagName)
+    return getMapping(node)?.block ?? false
 }
 
 function translateChildren(node: Node, ctx: TranslateContext): string {
@@ -52,11 +59,9 @@ function translateNode(node: Node | null | undefined, ctx: TranslateContext): st
         return ctx.preformatted ? text : text.replace(/\s+/g, " ")
     }
 
-    if (node instanceof HTMLElement && node.tagName && Object.hasOwn(HTML_HANDLERS, node.tagName)) {
-        const handler = HTML_HANDLERS[node.tagName]
-        if (handler) {
-            return handler(node, (target, nextCtx = ctx) => translateChildren(target, nextCtx), ctx)
-        }
+    const mapping = getMapping(node)
+    if (mapping && node instanceof HTMLElement) {
+        return mapping.handler(node, (nextCtx = ctx) => translateChildren(node, nextCtx), ctx)
     }
 
     return translateChildren(node, ctx)

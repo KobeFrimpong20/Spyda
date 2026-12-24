@@ -1,10 +1,10 @@
-import type { HTMLElement, Node } from "node-html-parser"
+import type { HTMLElement } from "node-html-parser"
 
 export interface TranslateContext {
     preformatted?: boolean
 }
 
-export type TranslateChildren = (node: Node, ctx?: TranslateContext) => string
+export type TranslateChildren = (ctx?: TranslateContext) => string
 
 export type TagHandler = (
     node: HTMLElement,
@@ -12,88 +12,58 @@ export type TagHandler = (
     ctx: TranslateContext,
 ) => string
 
-function wrap(before: string, after: string): TagHandler {
-    return (node, translateChildren) => `${before}${translateChildren(node)}${after}`
+export interface TagMapping {
+    handler: TagHandler
+    block: boolean
 }
 
-function block(before: string, after: string): TagHandler {
-    return (node, translateChildren) => `${before}${translateChildren(node).trim()}${after}`
+function wrap(before: string, after: string): TagHandler {
+    return (_, translateChildren) => `${before}${translateChildren()}${after}`
+}
+
+function trimWrap(before: string, after: string): TagHandler {
+    return (_, translateChildren) => `${before}${translateChildren().trim()}${after}`
 }
 
 function literal(text: string): TagHandler {
     return () => text
 }
 
-export const BLOCK_TAGS = new Set([
-    "H1",
-    "H2",
-    "H3",
-    "H4",
-    "H5",
-    "H6",
-    "P",
-    "BLOCKQUOTE",
-    "PRE",
-    "HR",
-    "DIV",
-    "SECTION",
-    "ARTICLE",
-    "MAIN",
-    "HEADER",
-    "FOOTER",
-    "NAV",
-    "ASIDE",
-    "UL",
-    "OL",
-    "LI",
-    "TABLE",
-    "THEAD",
-    "TBODY",
-    "TFOOT",
-    "TR",
-    "TD",
-    "TH",
-    "DL",
-    "DT",
-    "DD",
-    "FIGURE",
-    "FIGCAPTION",
-    "FORM",
-    "FIELDSET",
-    "ADDRESS",
-    "DETAILS",
-    "SUMMARY",
-])
-
-export const HTML_HANDLERS: Record<string, TagHandler> = {
+export const HTML_MAPPINGS: Record<string, TagMapping> = {
     // Inline formatting
-    STRONG: wrap("**", "**"),
-    B: wrap("**", "**"),
-    EM: wrap("*", "*"),
-    I: wrap("*", "*"),
-    DEL: wrap("~~", "~~"),
-    S: wrap("~~", "~~"),
-    CODE: (node, translateChildren, ctx) => {
-        const content = translateChildren(node)
-        return ctx.preformatted ? content : `\`${content}\``
+    STRONG: { handler: wrap("**", "**"), block: false },
+    B: { handler: wrap("**", "**"), block: false },
+    EM: { handler: wrap("*", "*"), block: false },
+    I: { handler: wrap("*", "*"), block: false },
+    DEL: { handler: wrap("~~", "~~"), block: false },
+    S: { handler: wrap("~~", "~~"), block: false },
+    CODE: {
+        handler: (_, translateChildren, ctx) => {
+            const content = translateChildren()
+            return ctx.preformatted ? content : `\`${content}\``
+        },
+        block: false,
     },
 
     // Headings
-    H1: block("# ", "\n\n"),
-    H2: block("## ", "\n\n"),
-    H3: block("### ", "\n\n"),
-    H4: block("#### ", "\n\n"),
-    H5: block("##### ", "\n\n"),
-    H6: block("###### ", "\n\n"),
+    H1: { handler: trimWrap("# ", "\n\n"), block: true },
+    H2: { handler: trimWrap("## ", "\n\n"), block: true },
+    H3: { handler: trimWrap("### ", "\n\n"), block: true },
+    H4: { handler: trimWrap("#### ", "\n\n"), block: true },
+    H5: { handler: trimWrap("##### ", "\n\n"), block: true },
+    H6: { handler: trimWrap("###### ", "\n\n"), block: true },
 
-    // Simple block & break elements
-    P: block("", "\n\n"),
-    BLOCKQUOTE: block("> ", "\n\n"),
-    PRE: (node, translateChildren, ctx) => {
-        const content = translateChildren(node, { ...ctx, preformatted: true }).replace(/^\r?\n/, "")
-        const trailingNewline = content.length === 0 || content.endsWith("\n") ? "" : "\n"
-        return `\`\`\`\n${content}${trailingNewline}\`\`\`\n\n`
+    // Block & break elements
+    P: { handler: trimWrap("", "\n\n"), block: true },
+    BLOCKQUOTE: { handler: trimWrap("> ", "\n\n"), block: true },
+    PRE: {
+        handler: (_, translateChildren, ctx) => {
+            const content = translateChildren({ ...ctx, preformatted: true }).replace(/^\r?\n/, "")
+            const trailingNewline = content.length === 0 || content.endsWith("\n") ? "" : "\n"
+            return `\`\`\`\n${content}${trailingNewline}\`\`\`\n\n`
+        },
+        block: true,
     },
-    BR: literal("\n"),
-    HR: literal("---\n\n"),
+    BR: { handler: literal("\n"), block: false },
+    HR: { handler: literal("---\n\n"), block: true },
 }
