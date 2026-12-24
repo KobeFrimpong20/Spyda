@@ -66,4 +66,9 @@ export const HTML_MAPPINGS: Record<string, TagMapping> = {
     },
     BR: { handler: literal("\n"), block: false },
     HR: { handler: literal("---\n\n"), block: true },
+
+    // Ignored elements
+    STYLE: { handler: literal(""), block: true },
+    SCRIPT: { handler: literal(""), block: true },
+    TITLE: { handler: literal(""), block: true },
 }

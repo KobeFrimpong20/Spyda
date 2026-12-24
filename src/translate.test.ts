@@ -33,6 +33,13 @@ describe("html to markdown", () => {
         ["<pre><code>x = 1\n</code></pre>", "```\nx = 1\n```"],
         ["<pre>\nline\n</pre>", "```\nline\n```"],
         ["<h1>A</h1>\n<h2>B</h2>", "# A\n\n## B"],
+        ["<style>body { color: red; }</style><p>Hello</p>", "Hello"],
+        ["<script>console.log('hi')</script><p>Hello</p>", "Hello"],
+        ["<title>Page Title</title><p>Hello</p>", "Hello"],
+        [
+            "<head>\n  <title>Site</title>\n  <style>p { color: blue; }</style>\n</head>\n<body>\n  <p>First</p>\n  <script>a()</script>\n  <script>b()</script>\n  <p>Second</p>\n</body>",
+            "First\n\nSecond",
+        ],
     ]
 
     it.each(cases)("converts %s to %s", (html, expected) => {
