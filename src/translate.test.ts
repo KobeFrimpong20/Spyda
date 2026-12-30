@@ -40,9 +40,45 @@ describe("html to markdown", () => {
             "<head>\n  <title>Site</title>\n  <style>p { color: blue; }</style>\n</head>\n<body>\n  <p>First</p>\n  <script>a()</script>\n  <script>b()</script>\n  <p>Second</p>\n</body>",
             "First\n\nSecond",
         ],
+        ["<p>one<span>\n  <script>track()</script>\n  two</span></p>", "one  two"],
+        ["<template><p>Hidden</p></template><p>Visible</p>", "Visible"],
     ]
 
     it.each(cases)("converts %s to %s", (html, expected) => {
-        expect(translate(html)).toBe(expected)
+        expect(translate(html).markdown).toBe(expected)
+    })
+})
+
+describe("title extraction", () => {
+    const cases: Array<[string, string, string | null]> = [
+        ["normal title", "<title>My Page</title><p>Body</p>", "My Page"],
+        ["title inside head", "<html><head><title>Head Title</title></head><body><p>Body</p></body></html>", "Head Title"],
+        ["title outside head", "<body><title>Body Title</title><p>Body</p></body>", "Body Title"],
+        ["no title returns null", "<p>Just a paragraph</p>", null],
+        ["ignores svg title", "<svg><title>Icon</title></svg><p>Body</p>", null],
+        ["ignores svg title before real title", "<svg><title>Icon</title></svg><title>Real Title</title>", "Real Title"],
+        ["ignores math title", "<math><title>Formula</title></math>", null],
+        ["ignores template title", "<template><title>Template Title</title></template>", null],
+        ["keeps only the first title", "<title>First Title</title><title>Second Title</title>", "First Title"],
+        ["empty title returns null", "<title></title><p>Body</p>", null],
+        ["whitespace-only title returns null", "<title>   \n\t  </title><p>Body</p>", null],
+        ["collapses and trims whitespace", "<title>\n  My   Page\n\tTitle  \n</title>", "My Page Title"],
+        ["decodes entities in title", "<title>Tom &amp; Jerry</title>", "Tom & Jerry"],
+    ]
+
+    it.each(cases)("%s", (_name, html, expected) => {
+        expect(translate(html).title).toBe(expected)
+    })
+})
+
+describe("performance", () => {
+    it("handles 10,000 hidden siblings in linear time", () => {
+        const html = `<p>First</p>${"\n<script></script>".repeat(10_000)}\n<p>Second</p>`
+        const start = performance.now()
+        const result = translate(html)
+        const elapsedMs = performance.now() - start
+
+        expect(result.markdown).toBe("First\n\nSecond")
+        expect(elapsedMs).toBeLessThan(1000)
     })
 })

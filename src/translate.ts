@@ -15,9 +15,28 @@ const PARSE_OPTIONS = {
     },
 }
 
-export function translate(html: string): string {
+export interface TranslateResult {
+    title: string | null
+    markdown: string
+}
+
+export function translate(html: string): TranslateResult {
     const root = parse(html, PARSE_OPTIONS)
-    return translateNode(root, {}).trim()
+    return {
+        title: extractTitle(root),
+        markdown: translateNode(root, {}).trim(),
+    }
+}
+
+function extractTitle(root: HTMLElement): string | null {
+    const titleEl = root
+        .querySelectorAll("title")
+        .find((el) => !el.closest("svg, math, template"))
+    if (!titleEl) {
+        return null
+    }
+    const text = titleEl.text.replace(/\s+/g, " ").trim()
+    return text.length > 0 ? text : null
 }
 
 function getMapping(node: Node | undefined): TagMapping | undefined {
@@ -27,24 +46,53 @@ function getMapping(node: Node | undefined): TagMapping | undefined {
     return undefined
 }
 
+function isWhitespaceText(node: Node | undefined): boolean {
+    return node instanceof TextNode && /^\s*$/.test(node.textContent ?? "")
+}
+
+function isDisplayNone(node: Node | undefined): boolean {
+    return getMapping(node)?.display === "none"
+}
+
 function isBlockElement(node: Node | undefined): boolean {
-    return getMapping(node)?.block ?? false
+    return getMapping(node)?.display === "block"
+}
+
+function isVisible(node: Node | undefined): boolean {
+    return !isDisplayNone(node) && !isWhitespaceText(node)
 }
 
 function translateChildren(node: Node, ctx: TranslateContext): string {
-    let markdown = ""
     const children = node.childNodes
+    if (ctx.preformatted) {
+        let markdown = ""
+        for (const child of children) {
+            markdown += translateNode(child, ctx)
+        }
+        return markdown
+    }
+
+    const rightIsBlock = new Array<boolean>(children.length)
+    let nextVisibleIsBlock = false
+    for (let i = children.length - 1; i >= 0; i--) {
+        rightIsBlock[i] = nextVisibleIsBlock
+        const child = children[i]
+        if (isVisible(child)) {
+            nextVisibleIsBlock = isBlockElement(child)
+        }
+    }
+
+    let markdown = ""
+    let prevVisibleIsBlock = false
     for (let i = 0; i < children.length; i++) {
         const child = children[i]
-        if (
-            !ctx.preformatted &&
-            child instanceof TextNode &&
-            /^\s*$/.test(child.textContent ?? "") &&
-            (isBlockElement(children[i - 1]) || isBlockElement(children[i + 1]))
-        ) {
+        if (isWhitespaceText(child) && (prevVisibleIsBlock || rightIsBlock[i])) {
             continue
         }
         markdown += translateNode(child, ctx)
+        if (isVisible(child)) {
+            prevVisibleIsBlock = isBlockElement(child)
+        }
     }
     return markdown
 }
