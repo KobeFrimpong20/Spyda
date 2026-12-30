@@ -126,6 +126,41 @@ describe("blockquotes", () => {
     })
 })
 
+describe("links", () => {
+    const cases: Array<[string, string, string]> = [
+        ["absolute", `<a href="https://a.com/b?c=1&amp;d=2">x</a>`, "[x](https://a.com/b?c=1&d=2)"],
+        ["relative stays as written", `<a href="../b#c">x</a>`, "[x](../b#c)"],
+        ["no href gives the text", `<a name="top">x [1]</a>`, "x [1]"],
+        ["empty href gives the text", `<a href=" ">x</a>`, "x"],
+        ["empty text gives nothing", `a<a href="/b"></a>c`, "ac"],
+        ["whitespace-only text gives the whitespace", `a<a href="/b"> <script>x()</script></a>c`, "a c"],
+        ["formatting inside", `<a href="/b">x <b>y</b></a>`, "[x **y**](/b)"],
+        ["formatting outside", `<b><a href="/b">x</a></b>`, "**[x](/b)**"],
+        ["spaces stay outside the brackets", `a<a href="/b"> x </a>c`, "a [x](/b) c"],
+        ["escapes brackets in text", `<a href="/b">a [1] b]</a>`, "[a \\[1\\] b\\]](/b)"],
+        ["escapes backslashes in text", `<a href="/b">C:\\</a>`, "[C:\\\\](/b)"],
+        ["code in a link is not escaped", `<a href="/b"><code>a[0]</code></a>`, "[`a[0]`](/b)"],
+        ["escapes parentheses in href", `<a href="/a_(b)">x</a>`, "[x](/a_\\(b\\))"],
+        ["wraps an href with spaces", `<a href="/a b(c)>">x</a>`, "[x](</a b(c)\\>>)"],
+        ["removes newlines from href", `<a href="/a\n/b">x</a>`, "[x](/a/b)"],
+        ["whitespace and invisible siblings between links",
+            `<a href="/a">a</a>\n<script>x()</script><a href="/b">b</a>`, "[a](/a) [b](/b)"],
+        ["blocks inside become one line", `<a href="/b"><h3>Title</h3>\n<p>Some<br>text</p></a>`, "[Title Some text](/b)"],
+        ["links around blocks stay apart", `<a href="/a"><div>a</div></a><a href="/b"><div>b</div></a>`,
+            "[a](/a)\n\n[b](/b)"],
+        ["quote, rule and pre markers are dropped inside",
+            `<a href="/b"><blockquote>a</blockquote><hr><pre>b\nc</pre></a>`, "[a b c](/b)"],
+        ["nested link is only text", `<a href="/a">a <span><a href="/b">b</a></span></a>`, "[a b](/a)"],
+        ["in a heading", `<h2><a href="/b">x</a></h2>`, "## [x](/b)"],
+        ["only text inside pre", `<pre>a <a href="/b">[b]</a></pre>`, "```\na [b]\n```"],
+        ["only text inside code", `<code><a href="/b">b[]</a></code>`, "`b[]`"],
+    ]
+
+    it.each(cases)("%s", (_name, html, expected) => {
+        expect(translate(html).markdown).toBe(expected)
+    })
+})
+
 describe("title extraction", () => {
     const cases: Array<[string, string, string | null]> = [
         ["normal title", "<title>My Page</title><p>Body</p>", "My Page"],

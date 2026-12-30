@@ -2,6 +2,12 @@ import type { HTMLElement } from "node-html-parser"
 
 export interface TranslateContext {
     preformatted?: boolean
+    // Inside a construct Markdown keeps on one line: blocks add no markers.
+    singleLine?: boolean
+    // Inside link text: brackets are escaped, and a nested link is only text.
+    inLink?: boolean
+    // Inside inline code: Markdown syntax isn't interpreted, so none is added.
+    inCode?: boolean
 }
 
 export type TranslateChildren = (ctx?: TranslateContext) => string
@@ -19,16 +25,29 @@ export interface TagMapping {
     display: Display
 }
 
+export function collapseWhitespace(text: string): string {
+    return text.replace(/\s+/g, " ")
+}
+
+export function escapeBrackets(text: string): string {
+    return text.replace(/[\\[\]]/g, "\\$&")
+}
+
 // Surrounding whitespace, including the breaks of a block inside, stays outside
 // the markers: "** x **" isn't bold in Markdown.
-function wrapContent(content: string, before: string, after: string): string {
+function wrapContent(
+    content: string,
+    before: string,
+    after: string,
+    format: (text: string) => string = (text) => text,
+): string {
     const trimmed = content.trim()
     if (trimmed.length === 0) {
         return content
     }
     const leading = content.slice(0, content.length - content.trimStart().length)
     const trailing = content.slice(content.trimEnd().length)
-    return `${leading}${before}${trimmed}${after}${trailing}`
+    return `${leading}${before}${format(trimmed)}${after}${trailing}`
 }
 
 function wrap(before: string, after: string): TagHandler {
@@ -57,6 +76,20 @@ const structural: TagMapping = {
     display: "block",
 }
 
+// For blocks whose markers only work at the start of a line.
+function blockMarkers(handler: TagHandler): TagHandler {
+    return (node, translateChildren, ctx) =>
+        ctx.preformatted || ctx.singleLine ? translateChildren() : handler(node, translateChildren, ctx)
+}
+
+function formatDestination(url: string): string {
+    // Browsers drop newlines and tabs in URLs. A space needs the <...> form.
+    const cleaned = url.replace(/[\t\r\n]/g, "")
+    return /\s/.test(cleaned)
+        ? `<${cleaned.replace(/[\\<>]/g, "\\$&")}>`
+        : cleaned.replace(/[\\<>()]/g, "\\$&")
+}
+
 function literal(text: string): TagHandler {
     return () => text
 }
@@ -71,43 +104,50 @@ export const HTML_MAPPINGS: Record<string, TagMapping> = {
     S: { handler: wrap("~~", "~~"), display: "inline" },
     CODE: {
         handler: (_, translateChildren, ctx) => {
-            const content = translateChildren()
+            const content = translateChildren({ ...ctx, inCode: true })
             return ctx.preformatted ? content : `\`${content}\``
+        },
+        display: "inline",
+    },
+    A: {
+        handler: (node, translateChildren, ctx) => {
+            const href = node.getAttribute("href")?.trim()
+            if (!href || ctx.preformatted || ctx.inCode || ctx.inLink) {
+                return translateChildren()
+            }
+            const content = translateChildren({ ...ctx, inLink: true, singleLine: true })
+            return wrapContent(content, "[", `](${formatDestination(href)})`, collapseWhitespace)
         },
         display: "inline",
     },
 
     // Headings
-    H1: { handler: trimWrap("# ", "\n\n"), display: "block" },
-    H2: { handler: trimWrap("## ", "\n\n"), display: "block" },
-    H3: { handler: trimWrap("### ", "\n\n"), display: "block" },
-    H4: { handler: trimWrap("#### ", "\n\n"), display: "block" },
-    H5: { handler: trimWrap("##### ", "\n\n"), display: "block" },
-    H6: { handler: trimWrap("###### ", "\n\n"), display: "block" },
+    H1: { handler: blockMarkers(trimWrap("# ", "\n\n")), display: "block" },
+    H2: { handler: blockMarkers(trimWrap("## ", "\n\n")), display: "block" },
+    H3: { handler: blockMarkers(trimWrap("### ", "\n\n")), display: "block" },
+    H4: { handler: blockMarkers(trimWrap("#### ", "\n\n")), display: "block" },
+    H5: { handler: blockMarkers(trimWrap("##### ", "\n\n")), display: "block" },
+    H6: { handler: blockMarkers(trimWrap("###### ", "\n\n")), display: "block" },
 
     // Block & break elements
     P: { handler: trimWrap("", "\n\n"), display: "block" },
     BLOCKQUOTE: {
-        handler: (_, translateChildren, ctx) => {
-            const content = translateChildren()
-            if (ctx.preformatted) {
-                return content
-            }
-            const trimmed = content.trim()
+        handler: blockMarkers((_, translateChildren) => {
+            const trimmed = translateChildren().trim()
             return trimmed.length > 0 ? `${prefixLines(trimmed, "> ")}\n\n` : ""
-        },
+        }),
         display: "block",
     },
     PRE: {
-        handler: (_, translateChildren, ctx) => {
+        handler: blockMarkers((_, translateChildren, ctx) => {
             const content = translateChildren({ ...ctx, preformatted: true }).replace(/^\r?\n/, "")
             const trailingNewline = content.length === 0 || content.endsWith("\n") ? "" : "\n"
             return `\`\`\`\n${content}${trailingNewline}\`\`\`\n\n`
-        },
+        }),
         display: "block",
     },
     BR: { handler: literal("\n"), display: "inline" },
-    HR: { handler: literal("---\n\n"), display: "block" },
+    HR: { handler: blockMarkers(literal("---\n\n")), display: "block" },
 
     // Structural elements
     HTML: structural,
