@@ -1,5 +1,11 @@
 import { parse, HTMLElement, TextNode, type Node } from "node-html-parser"
-import { HTML_MAPPINGS, type TagMapping, type TranslateContext } from "./htmlMappings.js"
+import {
+    HTML_MAPPINGS,
+    collapseWhitespace,
+    escapeBrackets,
+    type TagMapping,
+    type TranslateContext,
+} from "./htmlMappings.js"
 
 const PARSE_OPTIONS = {
     blockTextElements: {
@@ -139,7 +145,11 @@ function translateNode(node: Node | null | undefined, ctx: TranslateContext): st
 
     if (node instanceof TextNode) {
         const text = node.textContent ?? ""
-        return ctx.preformatted ? text : text.replace(/\s+/g, " ")
+        if (ctx.preformatted) {
+            return text
+        }
+        const collapsed = collapseWhitespace(text)
+        return ctx.inLink && !ctx.inCode ? escapeBrackets(collapsed) : collapsed
     }
 
     const mapping = getMapping(node)
