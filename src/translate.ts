@@ -15,6 +15,8 @@ const PARSE_OPTIONS = {
     },
 }
 
+const BLOCK_BREAK = "\n\n"
+
 export interface TranslateResult {
     title: string | null
     markdown: string
@@ -58,6 +60,16 @@ function isVisible(node: Node | undefined): boolean {
     return getMapping(node)?.display !== "none" && !isWhitespaceText(node)
 }
 
+function trimLastPart(parts: string[]): void {
+    while (parts.length > 0) {
+        const trimmed = parts.pop()!.trimEnd()
+        if (trimmed.length > 0) {
+            parts.push(trimmed)
+            return
+        }
+    }
+}
+
 function translateChildren(node: Node, ctx: TranslateContext): string {
     const children = node.childNodes
     if (ctx.preformatted) {
@@ -78,19 +90,46 @@ function translateChildren(node: Node, ctx: TranslateContext): string {
         }
     }
 
-    let markdown = ""
+    // Pieces are collected in an array: trimming one growing string at every
+    // boundary would make this quadratic.
+    const parts: string[] = []
+    let breakPending = false
     let prevVisibleIsBlock = false
     for (let i = 0; i < children.length; i++) {
         const child = children[i]
         if (isWhitespaceText(child) && (prevVisibleIsBlock || rightIsBlock[i])) {
             continue
         }
-        markdown += translateNode(child, ctx)
         if (isVisible(child)) {
             prevVisibleIsBlock = isBlockElement(child)
         }
+
+        // An inline or unknown tag can contain blocks, in which case its output
+        // starts or ends with a break of its own.
+        let piece = translateNode(child, ctx)
+        const isBlock = isBlockElement(child)
+        const breakBefore = isBlock || piece.startsWith(BLOCK_BREAK)
+        const breakAfter = isBlock || piece.endsWith(BLOCK_BREAK)
+        if (breakBefore) {
+            trimLastPart(parts)
+            breakPending = true
+        }
+        if (breakPending) {
+            piece = piece.trimStart()
+        }
+        if (piece.length > 0) {
+            if (breakPending) {
+                parts.push(BLOCK_BREAK)
+            }
+            parts.push(breakAfter ? piece.trimEnd() : piece)
+            breakPending = false
+        }
+        breakPending ||= breakAfter
     }
-    return markdown
+    if (breakPending) {
+        parts.push(BLOCK_BREAK)
+    }
+    return parts.join("")
 }
 
 function translateNode(node: Node | null | undefined, ctx: TranslateContext): string {
