@@ -52,7 +52,7 @@ result.markdown
 | `<del>`, `<s>` | `~~strikethrough~~` |
 | `<code>` | `` `inline code` `` |
 | `<pre>`, `<pre><code>` | fenced code block, with whitespace kept exactly |
-| `<blockquote>` | `> quote` |
+| `<blockquote>` | `> quote`, on every line; nested quotes become `> > quote` |
 | `<br>`, `<hr>` | line break, `---` |
 | `<div>`, `<section>`, `<article>`, `<li>`, `<dt>`, `<dd>` and other structural tags | contents as a separate block |
 | unknown tags | contents only |
@@ -82,7 +82,7 @@ npm run typecheck
 
 - [x] Block handling for `<div>`, `<section>`, `<li>` and other structural tags
 - [x] Separate inline content from a following block (`<b>x</b><p>y</p>`)
-- [ ] Prefix every line of a blockquote with `>`
+- [x] Prefix every line of a blockquote with `>`
 - [ ] Lists, links, images and tables
 - [ ] Depth limit for very deeply nested HTML
 - [ ] Page metadata: `<meta name="description">`, `og:site_name`, JSON-LD

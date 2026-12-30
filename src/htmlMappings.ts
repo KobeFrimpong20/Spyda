@@ -39,6 +39,10 @@ function trimWrap(before: string, after: string): TagHandler {
     return (_, translateChildren) => `${before}${translateChildren().trim()}${after}`
 }
 
+function prefixLines(text: string, prefix: string): string {
+    return text.split("\n").map((line) => prefix + line).join("\n")
+}
+
 // A tag that only groups content: no markers of its own, just a block boundary.
 // Inside <pre> it adds nothing, so preformatted text stays exact.
 const structural: TagMapping = {
@@ -83,7 +87,17 @@ export const HTML_MAPPINGS: Record<string, TagMapping> = {
 
     // Block & break elements
     P: { handler: trimWrap("", "\n\n"), display: "block" },
-    BLOCKQUOTE: { handler: trimWrap("> ", "\n\n"), display: "block" },
+    BLOCKQUOTE: {
+        handler: (_, translateChildren, ctx) => {
+            const content = translateChildren()
+            if (ctx.preformatted) {
+                return content
+            }
+            const trimmed = content.trim()
+            return trimmed.length > 0 ? `${prefixLines(trimmed, "> ")}\n\n` : ""
+        },
+        display: "block",
+    },
     PRE: {
         handler: (_, translateChildren, ctx) => {
             const content = translateChildren({ ...ctx, preformatted: true }).replace(/^\r?\n/, "")

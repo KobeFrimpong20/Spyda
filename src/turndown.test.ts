@@ -24,6 +24,10 @@ describe("matches Turndown", () => {
         "<div><b>x</b><div>y</div>z</div>",
         "<p>x</p><p></p><p> </p><p>y</p>",
         "a<b> b </b>c",
+        // Blockquotes
+        "<blockquote><p>a</p><p>b</p></blockquote>",
+        "<blockquote>a<blockquote>b</blockquote></blockquote>",
+        "<blockquote><pre><code>  a\n\n    b</code></pre></blockquote>",
     ]
 
     it.each(cases)("%s", (html) => {
