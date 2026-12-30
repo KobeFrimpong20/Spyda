@@ -58,6 +58,8 @@ result.markdown
 | `<br>`, `<hr>` | line break, `---` |
 | `<ul>`, `<menu>` | `- item`, nested lists indented |
 | `<ol>` | `1. item`, counting from `start` |
+| `<table>` | GFM pipe table, first row as the header |
+| `<table>` with `colspan`, `rowspan` or a nested table | plain text, one paragraph per row |
 | `<div>`, `<section>`, `<article>`, `<dt>`, `<dd>` and other structural tags | contents as a separate block |
 | unknown tags | contents only |
 | `<script>`, `<style>`, `<title>`, `<template>` | dropped from the body |
@@ -90,7 +92,7 @@ npm run typecheck
 - [x] Links
 - [x] Lists
 - [x] Images
-- [ ] Tables
+- [x] Tables
 - [ ] Depth limit for very deeply nested HTML
 - [ ] Page metadata: `<meta name="description">`, `og:site_name`, JSON-LD
 - [ ] Writer: Markdown files with frontmatter

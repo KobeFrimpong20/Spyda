@@ -232,6 +232,54 @@ describe("images", () => {
     })
 })
 
+describe("tables", () => {
+    const cases: Array<[string, string, string]> = [
+        ["thead and tbody",
+            "<table><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table>",
+            "| A | B |\n| --- | --- |\n| 1 | 2 |"],
+        ["first row is the header without thead", "<table><tr><td>A</td></tr><tr><td>1</td></tr></table>",
+            "| A |\n| --- |\n| 1 |"],
+        ["header only", "<table><tr><th>A</th><th>B</th></tr></table>", "| A | B |\n| --- | --- |"],
+        ["whitespace and invisible siblings between rows and cells",
+            "<table>\n <script>x()</script>\n <tr>\n  <th>A</th>\n  <style>p{}</style>\n  <th> B </th>\n </tr>\n <tr>\n  <td>1</td>\n  <td>2</td>\n </tr>\n</table>",
+            "| A | B |\n| --- | --- |\n| 1 | 2 |"],
+        ["omitted closing tags", "<table><tr><th>A<th>B<tr><td>1<td>2</table>", "| A | B |\n| --- | --- |\n| 1 | 2 |"],
+        ["empty cells keep their column", "<table><tr><th></th><th>B</th></tr><tr><td>1</td><td></td></tr></table>",
+            "|  | B |\n| --- | --- |\n| 1 |  |"],
+        ["a short row is left short", "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td></tr></table>",
+            "| A | B |\n| --- | --- |\n| 1 |"],
+        ["a short header is padded", "<table><tr><th>A</th></tr><tr><td>1</td><td>2</td></tr></table>",
+            "| A |  |\n| --- | --- |\n| 1 | 2 |"],
+        ["escapes pipes, also in code", "<table><tr><th>a|b</th><th><code>c|d</code></th></tr></table>",
+            "| a\\|b | `c\\|d` |\n| --- | --- |"],
+        ["escapes a pipe after a backslash", "<table><tr><th>a\\|b \\c</th></tr></table>", "| a\\\\\\|b \\c |\n| --- |"],
+        ["inline formatting, links and images",
+            `<table><tr><th><b>a</b></th><th><a href="/b">b</a></th><th><img src="/c.png"></th></tr></table>`,
+            "| **a** | [b](/b) | ![](/c.png) |\n| --- | --- | --- |"],
+        ["blocks in a cell become one line",
+            "<table><tr><th><h3>a</h3><p>b<br>c</p><ul><li>d</li><li>e</li></ul></th></tr></table>", "| a b c d e |\n| --- |"],
+        ["caption goes above", "<table><caption>C</caption><tr><th>A</th></tr></table>", "C\n\n| A |\n| --- |"],
+        ["separates from what surrounds it", "a<table><tr><th>b</th></tr></table>c", "a\n\n| b |\n| --- |\n\nc"],
+        ["empty table gives nothing", "<p>a</p><table></table><table><tr><td> </td></tr></table><p>b</p>", "a\n\nb"],
+        ["in a list item", "<ul><li>a<table><tr><th>b</th></tr></table></li></ul>", "- a\n\n  | b |\n  | --- |"],
+        ["colspan falls back to text per row",
+            `<table><tr><th colspan="2">A</th></tr><tr><td>1 <p>x</p></td><td>2|3</td></tr></table>`, "A\n\n1 x 2|3"],
+        ["rowspan falls back to text per row",
+            `<table><tr><td rowspan="2">A</td><td>1</td></tr><tr><td>2</td></tr></table>`, "A 1\n\n2"],
+        ["a span of 1 is a normal cell", `<table><tr><td colspan="1" rowspan="1">A</td></tr></table>`, "| A |\n| --- |"],
+        ["nested table falls back to text, every row kept apart",
+            "<table><tr><td>a</td><td><table><tr><td>b</td><td>c</td></tr><tr><td>d</td></tr></table></td></tr><tr><td>e</td><td>f</td></tr></table>",
+            "a\n\nb c\n\nd\n\ne f"],
+        ["becomes text inside a link", `<a href="/x"><table><tr><td>a</td><td>b</td></tr></table></a>`, "[a b](/x)"],
+        ["cells outside a table are blocks", "<my-table><tr><td>a</td><td>b</td></tr></my-table>", "a\n\nb"],
+        ["adds nothing inside pre", "<pre><table><tr><td>a </td><td>b</td></tr></table></pre>", "```\na b\n```"],
+    ]
+
+    it.each(cases)("%s", (_name, html, expected) => {
+        expect(translate(html).markdown).toBe(expected)
+    })
+})
+
 describe("title extraction", () => {
     const cases: Array<[string, string, string | null]> = [
         ["normal title", "<title>My Page</title><p>Body</p>", "My Page"],
@@ -270,5 +318,11 @@ describe("performance", () => {
         const start = performance.now()
         translate(html)
         expect(performance.now() - start).toBeLessThan(2000)
+    })
+
+    it("does not let one wide table row widen all the others", () => {
+        const wideRow = `<tr>${"<td>a</td>".repeat(5_000)}</tr>`
+        const html = `<table>${wideRow}${"<tr><td>a</td></tr>".repeat(5_000)}</table>`
+        expect(translate(html).markdown.length).toBeLessThan(html.length)
     })
 })
