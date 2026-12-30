@@ -103,6 +103,29 @@ describe("inline content next to blocks", () => {
     })
 })
 
+describe("blockquotes", () => {
+    const cases: Array<[string, string, string]> = [
+        ["prefixes the blank line between paragraphs", "<blockquote><p>a</p><p>b</p></blockquote>", "> a\n> \n> b"],
+        ["prefixes lines split by <br>", "<blockquote>a<br>b</blockquote>", "> a\n> b"],
+        ["nests", "<blockquote>a<blockquote>b</blockquote></blockquote>", "> a\n> \n> > b"],
+        ["nests three levels", "<blockquote><blockquote><blockquote>a<p>b</p></blockquote></blockquote></blockquote>",
+            "> > > a\n> > > \n> > > b"],
+        ["prefixes code blocks and keeps their whitespace", "<blockquote><pre>  a\n\n    b</pre></blockquote>",
+            "> ```\n>   a\n> \n>     b\n> ```"],
+        ["separates from what surrounds it", "a<blockquote>b</blockquote>c", "a\n\n> b\n\nc"],
+        ["keeps neighbouring quotes apart", "<blockquote>a</blockquote>\n<blockquote>b</blockquote>", "> a\n\n> b"],
+        ["empty quote gives nothing", "<p>a</p><blockquote> \n </blockquote><p>b</p>", "a\n\nb"],
+        ["quote with only invisible content gives nothing", "<blockquote><script>x()</script></blockquote>", ""],
+        ["whitespace and invisible siblings inside",
+            "<blockquote>\n  <p>a</p>\n  <script>x()</script>\n  <p>b</p>\n</blockquote>", "> a\n> \n> b"],
+        ["adds nothing inside pre", "<pre>a\n<blockquote>  b</blockquote></pre>", "```\na\n  b\n```"],
+    ]
+
+    it.each(cases)("%s", (_name, html, expected) => {
+        expect(translate(html).markdown).toBe(expected)
+    })
+})
+
 describe("title extraction", () => {
     const cases: Array<[string, string, string | null]> = [
         ["normal title", "<title>My Page</title><p>Body</p>", "My Page"],
