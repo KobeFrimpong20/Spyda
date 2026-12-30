@@ -181,6 +181,17 @@ export const HTML_MAPPINGS: Record<string, TagMapping> = {
         },
         display: "inline",
     },
+    IMG: {
+        handler: (node, _, ctx) => {
+            const src = node.getAttribute("src")?.trim()
+            if (!src || ctx.preformatted || ctx.inCode) {
+                return ""
+            }
+            const alt = escapeBrackets(collapseWhitespace(node.getAttribute("alt") ?? "").trim())
+            return `![${alt}](${formatDestination(src)})`
+        },
+        display: "inline",
+    },
 
     // Headings
     H1: { handler: blockMarkers(trimWrap("# ", "\n\n")), display: "block" },

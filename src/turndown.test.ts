@@ -34,6 +34,11 @@ describe("matches Turndown", () => {
         `<a href="/a_(b)">x</a>`,
         `<a name="top">x</a>`,
         `a<a href="/b"> x </a>c`,
+        // Images
+        `<p>a <img src="/a.png" alt="A cat"> b</p>`,
+        `<img src="/a.png">`,
+        `<p>a</p><img alt="x"><p>b</p>`,
+        `<a href="/b"><img src="/a.png" alt="a"></a>`,
     ]
 
     it.each(cases)("%s", (html) => {

@@ -205,6 +205,33 @@ describe("lists", () => {
     })
 })
 
+describe("images", () => {
+    const cases: Array<[string, string, string]> = [
+        ["alt and src", `<img src="/a.png" alt="A cat">`, "![A cat](/a.png)"],
+        ["missing alt", `<img src="/a.png">`, "![](/a.png)"],
+        ["empty alt", `<img src="/a.png" alt>`, "![](/a.png)"],
+        ["missing src is dropped", `<p>a</p><img alt="x"><p>b</p>`, "a\n\nb"],
+        ["empty src is dropped", `<img src=" " alt="x">`, ""],
+        ["decodes entities", `<img src="/a?b=1&amp;c=2" alt="Tom &amp; Jerry">`, "![Tom & Jerry](/a?b=1&c=2)"],
+        ["escapes brackets and parentheses", `<img src="/a_(b).png" alt="[a] b">`, "![\\[a\\] b](/a_\\(b\\).png)"],
+        ["src with spaces", `<img src="/a b.png" alt="x">`, "![x](</a b.png>)"],
+        ["alt over several lines becomes one", `<img src="/a.png" alt=" a\n\n b ">`, "![a b](/a.png)"],
+        ["inline with text", `<p>a <img src="/b.png" alt="b"> c</p>`, "a ![b](/b.png) c"],
+        ["next to a block", `<img src="/a.png" alt="a"><p>b</p>`, "![a](/a.png)\n\nb"],
+        ["whitespace and invisible siblings in between",
+            `<img src="/a.png">\n<script>x()</script><img src="/b.png">`, "![](/a.png) ![](/b.png)"],
+        ["inside a link", `<a href="/b"><img src="/a.png" alt="[a]"></a>`, "[![\\[a\\]](/a.png)](/b)"],
+        ["link around a dropped image gives nothing", `<a href="/b"><img alt="a"></a>`, ""],
+        ["nested in a figure in a list", `<ul><li><figure><img src="/a.png" alt="a"><figcaption>b</figcaption></figure></li></ul>`,
+            "- ![a](/a.png)\n\n  b"],
+        ["adds nothing inside pre", `<pre>a<img src="/b.png">c</pre>`, "```\nac\n```"],
+    ]
+
+    it.each(cases)("%s", (_name, html, expected) => {
+        expect(translate(html).markdown).toBe(expected)
+    })
+})
+
 describe("title extraction", () => {
     const cases: Array<[string, string, string | null]> = [
         ["normal title", "<title>My Page</title><p>Body</p>", "My Page"],
