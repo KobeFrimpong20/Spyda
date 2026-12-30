@@ -18,6 +18,12 @@ describe("matches Turndown", () => {
         "<div>a</div>\n<div></div>\n<div>b</div>",
         "<main><div><div>a</div></div><div>b</div></main>",
         "<p>a <my-tag>b</my-tag></p>",
+        // Inline content next to blocks
+        "<b>x</b><p>y</p>",
+        "x <p>y</p> z",
+        "<div><b>x</b><div>y</div>z</div>",
+        "<p>x</p><p></p><p> </p><p>y</p>",
+        "a<b> b </b>c",
     ]
 
     it.each(cases)("%s", (html) => {

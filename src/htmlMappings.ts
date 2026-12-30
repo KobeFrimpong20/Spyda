@@ -19,8 +19,20 @@ export interface TagMapping {
     display: Display
 }
 
+// Surrounding whitespace, including the breaks of a block inside, stays outside
+// the markers: "** x **" isn't bold in Markdown.
+function wrapContent(content: string, before: string, after: string): string {
+    const trimmed = content.trim()
+    if (trimmed.length === 0) {
+        return content
+    }
+    const leading = content.slice(0, content.length - content.trimStart().length)
+    const trailing = content.slice(content.trimEnd().length)
+    return `${leading}${before}${trimmed}${after}${trailing}`
+}
+
 function wrap(before: string, after: string): TagHandler {
-    return (_, translateChildren) => `${before}${translateChildren()}${after}`
+    return (_, translateChildren) => wrapContent(translateChildren(), before, after)
 }
 
 function trimWrap(before: string, after: string): TagHandler {

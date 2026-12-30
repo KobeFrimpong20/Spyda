@@ -74,6 +74,35 @@ describe("structural tags", () => {
     })
 })
 
+describe("inline content next to blocks", () => {
+    const cases: Array<[string, string, string]> = [
+        ["inline then block", "<b>x</b><p>y</p>", "**x**\n\ny"],
+        ["text then block", "x<p>y</p>", "x\n\ny"],
+        ["block then inline", "<p>x</p><b>y</b>", "x\n\n**y**"],
+        ["block then text on a new line", "<p>x</p>\n  y", "x\n\ny"],
+        ["every block type", "a<h2>b</h2>c<blockquote>d</blockquote>e<hr>f<pre>g</pre>h",
+            "a\n\n## b\n\nc\n\n> d\n\ne\n\n---\n\nf\n\n```\ng\n```\n\nh"],
+        ["nested in a container", "<div><b>x</b><div>y</div>z</div>", "**x**\n\ny\n\nz"],
+        ["whitespace in between", "<b>x</b> \n <p>y</p>", "**x**\n\ny"],
+        ["trailing space in the text", "x <p>y</p>", "x\n\ny"],
+        ["invisible siblings in between", "<b>x</b>\n<script>s()</script>\n<style>p{}</style><p>y</p>", "**x**\n\ny"],
+        ["an empty block still breaks the line", "x<p></p>y", "x\n\ny"],
+        ["empty blocks do not stack blank lines", "<p>x</p><p></p><p> </p><p>y</p>", "x\n\ny"],
+        ["empty inline in between", "<p>x</p><b></b><p>y</p>", "x\n\ny"],
+        ["a line break before a block adds nothing", "x<br><p>y</p>", "x\n\ny"],
+        ["line breaks between text are kept", "x<br><br>y", "x\n\ny"],
+        ["block inside an unknown tag", "x<my-card><p>y</p></my-card>z", "x\n\ny\n\nz"],
+        ["neighbouring unknown tags with blocks", "<my-card><p>x</p></my-card> <my-card><p>y</p></my-card>", "x\n\ny"],
+        ["block inside bold", "x<b><p>y</p></b>z", "x\n\n**y**\n\nz"],
+        ["spaces stay outside bold", "a<b> b </b>c", "a **b** c"],
+        ["pre content is untouched", "x<pre>\n\n  a\n\n\n</pre>y", "x\n\n```\n\n  a\n\n\n```\n\ny"],
+    ]
+
+    it.each(cases)("%s", (_name, html, expected) => {
+        expect(translate(html).markdown).toBe(expected)
+    })
+})
+
 describe("title extraction", () => {
     const cases: Array<[string, string, string | null]> = [
         ["normal title", "<title>My Page</title><p>Body</p>", "My Page"],
@@ -105,5 +134,12 @@ describe("performance", () => {
 
         expect(result.markdown).toBe("First\n\nSecond")
         expect(elapsedMs).toBeLessThan(1000)
+    })
+
+    it("joins 20,000 inline and block siblings in linear time", () => {
+        const html = `<b>x</b><p>${"y".repeat(500)}</p>`.repeat(20_000)
+        const start = performance.now()
+        translate(html)
+        expect(performance.now() - start).toBeLessThan(2000)
     })
 })

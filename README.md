@@ -81,7 +81,7 @@ npm run typecheck
 ## Roadmap
 
 - [x] Block handling for `<div>`, `<section>`, `<li>` and other structural tags
-- [ ] Separate inline content from a following block (`<b>x</b><p>y</p>`)
+- [x] Separate inline content from a following block (`<b>x</b><p>y</p>`)
 - [ ] Prefix every line of a blockquote with `>`
 - [ ] Lists, links, images and tables
 - [ ] Depth limit for very deeply nested HTML
