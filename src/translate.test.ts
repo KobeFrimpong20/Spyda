@@ -302,6 +302,51 @@ describe("title extraction", () => {
     })
 })
 
+describe("metadata extraction", () => {
+    const metaCases: Array<[string, string, string | null]> = [
+        ["present", `<head>\n<script>x()</script>\n<meta name="description" content="A page"></head>`, "A page"],
+        ["absent", `<meta name="keywords" content="a">`, null],
+        ["empty content", `<meta name="description" content=" ">`, null],
+        ["no content attribute", `<meta name="description">`, null],
+        ["skips an empty one", `<meta name="description" content=""><meta name="description" content="b">`, "b"],
+        ["keeps the first", `<meta name="description" content="a"><meta name="description" content="b">`, "a"],
+        ["any letter case", `<META NAME="Description" CONTENT="a">`, "a"],
+        ["decodes entities and collapses whitespace", `<meta name="description" content=" Tom &amp;\n  Jerry ">`, "Tom & Jerry"],
+        ["ignores templates", `<template><meta name="description" content="a"></template>`, null],
+    ]
+
+    it.each(metaCases)("description: %s", (_name, html, expected) => {
+        expect(translate(html).description).toBe(expected)
+    })
+
+    it.each(metaCases)("siteName: %s", (_name, html, expected) => {
+        const ogHtml = html.replace(/name="description"/gi, `property="og:site_name"`)
+        expect(translate(ogHtml).siteName).toBe(expected)
+    })
+
+    const ld = (json: string) => `<script type="application/ld+json">${json}</script>`
+    const jsonLdCases: Array<[string, string, object[] | null]> = [
+        ["absent", "<script>x()</script>", null],
+        ["one block", ld(`\n{"@type": "Article", "name": "a <b> &amp; c"}\n`), [{ "@type": "Article", name: "a <b> &amp; c" }]],
+        ["several blocks", ld(`{"a":1}`) + "\n" + ld(`[{"b":2}]`), [{ a: 1 }, [{ b: 2 }]]],
+        ["malformed", ld(`{"a":`), null],
+        ["empty", ld(""), null],
+        ["malformed next to valid", ld("{,}") + ld(`{"a":1}`), [{ a: 1 }]],
+        ["not an object", ld("null") + ld("42"), null],
+        ["type with parameters", `<script type="Application/LD+JSON; charset=utf-8">{"a":1}</script>`, [{ a: 1 }]],
+        ["ignores templates", `<template>${ld(`{"a":1}`)}</template>`, null],
+    ]
+
+    it.each(jsonLdCases)("jsonLd: %s", (_name, html, expected) => {
+        expect(translate(html).jsonLd).toEqual(expected)
+    })
+
+    it("leaves title and markdown alone", () => {
+        const html = `<head><title>T</title><meta name="description" content="d">${ld(`{"a":1}`)}</head><body><p>x</p></body>`
+        expect(translate(html)).toMatchObject({ title: "T", markdown: "x" })
+    })
+})
+
 describe("performance", () => {
     it("handles 10,000 hidden siblings in linear time", () => {
         const html = `<p>First</p>${"\n<script></script>".repeat(10_000)}\n<p>Second</p>`
