@@ -55,7 +55,9 @@ result.markdown
 | `<pre>`, `<pre><code>` | fenced code block, with whitespace kept exactly |
 | `<blockquote>` | `> quote`, on every line; nested quotes become `> > quote` |
 | `<br>`, `<hr>` | line break, `---` |
-| `<div>`, `<section>`, `<article>`, `<li>`, `<dt>`, `<dd>` and other structural tags | contents as a separate block |
+| `<ul>`, `<menu>` | `- item`, nested lists indented |
+| `<ol>` | `1. item`, counting from `start` |
+| `<div>`, `<section>`, `<article>`, `<dt>`, `<dd>` and other structural tags | contents as a separate block |
 | unknown tags | contents only |
 | `<script>`, `<style>`, `<title>`, `<template>` | dropped from the body |
 
@@ -85,7 +87,7 @@ npm run typecheck
 - [x] Separate inline content from a following block (`<b>x</b><p>y</p>`)
 - [x] Prefix every line of a blockquote with `>`
 - [x] Links
-- [ ] Lists
+- [x] Lists
 - [ ] Images
 - [ ] Tables
 - [ ] Depth limit for very deeply nested HTML

@@ -8,6 +8,15 @@ export interface TranslateContext {
     inLink?: boolean
     // Inside inline code: Markdown syntax isn't interpreted, so none is added.
     inCode?: boolean
+    // The list whose items are being translated; unset again inside each item.
+    list?: ListState
+    inListItem?: boolean
+}
+
+// Created by a list for its own items, which update it as they are translated.
+export interface ListState {
+    nextNumber: number | null // null for bullets
+    itemIndent: number // width of the latest item's marker
 }
 
 export type TranslateChildren = (ctx?: TranslateContext) => string
@@ -82,6 +91,58 @@ function blockMarkers(handler: TagHandler): TagHandler {
         ctx.preformatted || ctx.singleLine ? translateChildren() : handler(node, translateChildren, ctx)
 }
 
+function indentLines(text: string, width: number): string {
+    const indent = " ".repeat(width)
+    return text.split("\n").map((line) => (line === "" ? line : indent + line)).join("\n")
+}
+
+function parseStart(start: string | undefined): number {
+    // Markdown numbers can't be negative or have more than nine digits.
+    const digits = /^\s*\+?(\d+)/.exec(start ?? "")?.[1]
+    return digits !== undefined && digits.length <= 9 ? Number(digits) : 1
+}
+
+function list(ordered: boolean): TagMapping {
+    return {
+        handler: blockMarkers((node, translateChildren, ctx) => {
+            const start = ordered ? parseStart(node.getAttribute("start")) : null
+            const content = translateChildren({ ...ctx, list: { nextNumber: start, itemIndent: 0 } })
+                .replace(/^\n+/, "")
+                .trimEnd()
+            if (content.length === 0) {
+                return ""
+            }
+            // Directly under text, a numbered list is only recognised if it starts at 1.
+            const tightBreak = start === null || start === 1 ? "\n" : "\n\n"
+            if (ctx.list) {
+                // <ul> directly inside <ul>: browsers show it nested under the previous item.
+                return `${tightBreak}${indentLines(content, ctx.list.itemIndent)}\n`
+            }
+            return `${ctx.inListItem ? tightBreak : ""}${content}\n\n`
+        }),
+        display: "block",
+    }
+}
+
+const listItem: TagMapping = {
+    handler: blockMarkers((_, translateChildren, ctx) => {
+        const number = ctx.list?.nextNumber ?? null
+        if (ctx.list && number !== null) {
+            ctx.list.nextNumber = number + 1
+        }
+        const content = translateChildren({ ...ctx, list: undefined, inListItem: true }).trim()
+        if (content.length === 0) {
+            return "\n"
+        }
+        const marker = number === null ? "- " : `${number}. `
+        if (ctx.list) {
+            ctx.list.itemIndent = marker.length
+        }
+        return `\n${marker}${indentLines(content, marker.length).trimStart()}\n`
+    }),
+    display: "block",
+}
+
 function formatDestination(url: string): string {
     // Browsers drop newlines and tabs in URLs. A space needs the <...> form.
     const cleaned = url.replace(/[\t\r\n]/g, "")
@@ -149,6 +210,12 @@ export const HTML_MAPPINGS: Record<string, TagMapping> = {
     BR: { handler: literal("\n"), display: "inline" },
     HR: { handler: blockMarkers(literal("---\n\n")), display: "block" },
 
+    // Lists
+    UL: list(false),
+    MENU: list(false),
+    OL: list(true),
+    LI: listItem,
+
     // Structural elements
     HTML: structural,
     HEAD: structural,
@@ -172,10 +239,6 @@ export const HTML_MAPPINGS: Record<string, TagMapping> = {
     FORM: structural,
     FIELDSET: structural,
     LEGEND: structural,
-    UL: structural,
-    OL: structural,
-    MENU: structural,
-    LI: structural,
     DL: structural,
     DT: structural,
     DD: structural,

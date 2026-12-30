@@ -21,8 +21,6 @@ const PARSE_OPTIONS = {
     },
 }
 
-const BLOCK_BREAK = "\n\n"
-
 export interface TranslateResult {
     title: string | null
     markdown: string
@@ -66,6 +64,17 @@ function isVisible(node: Node | undefined): boolean {
     return getMapping(node)?.display !== "none" && !isWhitespaceText(node)
 }
 
+// How many newlines separate a piece from its neighbour, given how many its
+// output has on that side. A block is separated by a blank line unless it asks
+// for a single newline. An inline or unknown tag breaks only if it contains a
+// block, which leaves a blank line at its edge; one newline is just a <br>.
+function breakSize(newlines: number, isBlock: boolean): number {
+    if (isBlock) {
+        return newlines === 1 ? 1 : 2
+    }
+    return newlines === 2 ? 2 : 0
+}
+
 function trimLastPart(parts: string[]): void {
     while (parts.length > 0) {
         const trimmed = parts.pop()!.trimEnd()
@@ -99,7 +108,7 @@ function translateChildren(node: Node, ctx: TranslateContext): string {
     // Pieces are collected in an array: trimming one growing string at every
     // boundary would make this quadratic.
     const parts: string[] = []
-    let breakPending = false
+    let pendingBreak = 0
     let prevVisibleIsBlock = false
     for (let i = 0; i < children.length; i++) {
         const child = children[i]
@@ -110,30 +119,28 @@ function translateChildren(node: Node, ctx: TranslateContext): string {
             prevVisibleIsBlock = isBlockElement(child)
         }
 
-        // An inline or unknown tag can contain blocks, in which case its output
-        // starts or ends with a break of its own.
         let piece = translateNode(child, ctx)
         const isBlock = isBlockElement(child)
-        const breakBefore = isBlock || piece.startsWith(BLOCK_BREAK)
-        const breakAfter = isBlock || piece.endsWith(BLOCK_BREAK)
-        if (breakBefore) {
+        const breakBefore = breakSize(/^\n{0,2}/.exec(piece)![0].length, isBlock)
+        const breakAfter = breakSize(piece.endsWith("\n\n") ? 2 : piece.endsWith("\n") ? 1 : 0, isBlock)
+        if (breakBefore > 0) {
             trimLastPart(parts)
-            breakPending = true
-        }
-        if (breakPending) {
+            pendingBreak = Math.max(pendingBreak, breakBefore)
+            piece = piece.replace(/^\n+/, "")
+        } else if (pendingBreak > 0) {
             piece = piece.trimStart()
         }
         if (piece.length > 0) {
-            if (breakPending) {
-                parts.push(BLOCK_BREAK)
+            if (pendingBreak > 0) {
+                parts.push("\n".repeat(pendingBreak))
             }
-            parts.push(breakAfter ? piece.trimEnd() : piece)
-            breakPending = false
+            parts.push(breakAfter > 0 ? piece.trimEnd() : piece)
+            pendingBreak = 0
         }
-        breakPending ||= breakAfter
+        pendingBreak = Math.max(pendingBreak, breakAfter)
     }
-    if (breakPending) {
-        parts.push(BLOCK_BREAK)
+    if (pendingBreak > 0) {
+        parts.push("\n".repeat(pendingBreak))
     }
     return parts.join("")
 }
