@@ -49,6 +49,31 @@ describe("html to markdown", () => {
     })
 })
 
+describe("structural tags", () => {
+    const cases: Array<[string, string, string]> = [
+        ["separates sibling divs", "<div>a</div><div>b</div>", "a\n\nb"],
+        ["separates sections and articles", "<section>a</section><article>b</article>", "a\n\nb"],
+        ["separates list items", "<ul><li>a</li><li>b</li></ul>", "a\n\nb"],
+        ["separates definition lists", "<dl><dt>term</dt><dd>meaning</dd></dl>", "term\n\nmeaning"],
+        ["does not stack blank lines when nested", "<main><div><div>a</div></div><div>b</div></main>", "a\n\nb"],
+        ["adds nothing for empty tags", "<div>a</div><div></div><div> \n </div><div>b</div>", "a\n\nb"],
+        ["drops whitespace between tags", "<div>a</div>\n   \n<div>b</div>", "a\n\nb"],
+        [
+            "drops whitespace around invisible siblings",
+            "<div>a</div>\n<script>x()</script>\n<style>p{}</style>\n<div>b</div>",
+            "a\n\nb",
+        ],
+        ["trims whitespace inside", "<div>\n  a <b>b</b>\n</div>", "a **b**"],
+        ["keeps the page body", "<html>\n<head><title>T</title></head>\n<body>\n<p>a</p>\n</body>\n</html>", "a"],
+        ["passes unknown tags through", "<p>a <my-tag>b <b>c</b></my-tag></p>", "a b **c**"],
+        ["adds nothing inside pre", "<pre><div>  a\n</div><div>  b</div></pre>", "```\n  a\n  b\n```"],
+    ]
+
+    it.each(cases)("%s", (_name, html, expected) => {
+        expect(translate(html).markdown).toBe(expected)
+    })
+})
+
 describe("title extraction", () => {
     const cases: Array<[string, string, string | null]> = [
         ["normal title", "<title>My Page</title><p>Body</p>", "My Page"],

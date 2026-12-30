@@ -27,6 +27,20 @@ function trimWrap(before: string, after: string): TagHandler {
     return (_, translateChildren) => `${before}${translateChildren().trim()}${after}`
 }
 
+// A tag that only groups content: no markers of its own, just a block boundary.
+// Inside <pre> it adds nothing, so preformatted text stays exact.
+const structural: TagMapping = {
+    handler: (_, translateChildren, ctx) => {
+        const content = translateChildren()
+        if (ctx.preformatted) {
+            return content
+        }
+        const trimmed = content.trim()
+        return trimmed.length > 0 ? `${trimmed}\n\n` : ""
+    },
+    display: "block",
+}
+
 function literal(text: string): TagHandler {
     return () => text
 }
@@ -68,6 +82,37 @@ export const HTML_MAPPINGS: Record<string, TagMapping> = {
     },
     BR: { handler: literal("\n"), display: "inline" },
     HR: { handler: literal("---\n\n"), display: "block" },
+
+    // Structural elements
+    HTML: structural,
+    HEAD: structural,
+    BODY: structural,
+    DIV: structural,
+    SECTION: structural,
+    ARTICLE: structural,
+    ASIDE: structural,
+    HEADER: structural,
+    FOOTER: structural,
+    MAIN: structural,
+    NAV: structural,
+    SEARCH: structural,
+    HGROUP: structural,
+    ADDRESS: structural,
+    FIGURE: structural,
+    FIGCAPTION: structural,
+    DETAILS: structural,
+    SUMMARY: structural,
+    DIALOG: structural,
+    FORM: structural,
+    FIELDSET: structural,
+    LEGEND: structural,
+    UL: structural,
+    OL: structural,
+    MENU: structural,
+    LI: structural,
+    DL: structural,
+    DT: structural,
+    DD: structural,
 
     // Ignored elements
     STYLE: { handler: literal(""), display: "none" },
