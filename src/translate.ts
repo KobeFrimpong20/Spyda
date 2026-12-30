@@ -50,16 +50,12 @@ function isWhitespaceText(node: Node | undefined): boolean {
     return node instanceof TextNode && /^\s*$/.test(node.textContent ?? "")
 }
 
-function isDisplayNone(node: Node | undefined): boolean {
-    return getMapping(node)?.display === "none"
-}
-
 function isBlockElement(node: Node | undefined): boolean {
     return getMapping(node)?.display === "block"
 }
 
 function isVisible(node: Node | undefined): boolean {
-    return !isDisplayNone(node) && !isWhitespaceText(node)
+    return getMapping(node)?.display !== "none" && !isWhitespaceText(node)
 }
 
 function translateChildren(node: Node, ctx: TranslateContext): string {
