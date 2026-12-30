@@ -52,6 +52,7 @@ result.markdown
 | `<del>`, `<s>` | `~~strikethrough~~` |
 | `<code>` | `` `inline code` `` |
 | `<a href>` | `[text](href)`, with the href as written |
+| `<img src>` | `![alt](src)`, with the src as written |
 | `<pre>`, `<pre><code>` | fenced code block, with whitespace kept exactly |
 | `<blockquote>` | `> quote`, on every line; nested quotes become `> > quote` |
 | `<br>`, `<hr>` | line break, `---` |
@@ -88,7 +89,7 @@ npm run typecheck
 - [x] Prefix every line of a blockquote with `>`
 - [x] Links
 - [x] Lists
-- [ ] Images
+- [x] Images
 - [ ] Tables
 - [ ] Depth limit for very deeply nested HTML
 - [ ] Page metadata: `<meta name="description">`, `og:site_name`, JSON-LD
