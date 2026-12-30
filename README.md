@@ -47,6 +47,22 @@ result.markdown
 | `siteName` | `<meta property="og:site_name">` |
 | `jsonLd` | array with the parsed content of each `<script type="application/ld+json">`; malformed ones are skipped |
 
+To get the contents of a Markdown file, with `title`, `description` and `siteName` as YAML frontmatter:
+
+```ts
+import { toMarkdownFile } from "./src/writer.js"
+
+toMarkdownFile(result)
+// ---
+// title: "Tom & Jerry"
+// ---
+//
+// # Episodes
+// ...
+```
+
+It returns a string and doesn't touch the file system.
+
 ### Supported elements
 
 | HTML | Markdown |
@@ -101,5 +117,5 @@ npm run typecheck
 - [x] Tables
 - [ ] Depth limit for very deeply nested HTML
 - [x] Page metadata: `<meta name="description">`, `og:site_name`, JSON-LD
-- [ ] Writer: Markdown files with frontmatter
+- [x] Writer: Markdown files with frontmatter
 - [ ] Fetching and crawling: URL queue, deduplication, retries, rate limits, `robots.txt`
