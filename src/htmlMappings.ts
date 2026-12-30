@@ -11,12 +11,22 @@ export interface TranslateContext {
     // The list whose items are being translated; unset again inside each item.
     list?: ListState
     inListItem?: boolean
+    // The table and row whose cells are being translated.
+    table?: TableState
+    row?: string[]
 }
 
 // Created by a list for its own items, which update it as they are translated.
 export interface ListState {
     nextNumber: number | null // null for bullets
     itemIndent: number // width of the latest item's marker
+}
+
+// Created by a table for its own rows and cells, which fill it as they are translated.
+export interface TableState {
+    rows: string[][]
+    hasSpans: boolean
+    hasNestedTable: boolean
 }
 
 export type TranslateChildren = (ctx?: TranslateContext) => string
@@ -36,6 +46,10 @@ export interface TagMapping {
 
 export function collapseWhitespace(text: string): string {
     return text.replace(/\s+/g, " ")
+}
+
+function collapseParagraphs(text: string): string {
+    return text.split(/\n{2,}/).map(collapseWhitespace).join("\n\n")
 }
 
 export function escapeBrackets(text: string): string {
@@ -143,6 +157,100 @@ const listItem: TagMapping = {
     display: "block",
 }
 
+function hasSpan(cell: HTMLElement): boolean {
+    const colspan = Number.parseInt(cell.getAttribute("colspan") ?? "1", 10)
+    const rowspan = Number.parseInt(cell.getAttribute("rowspan") ?? "1", 10)
+    return colspan > 1 || rowspan > 1 || rowspan === 0 // rowspan 0: down to the last row
+}
+
+// A backslash already in front of a pipe is doubled, or it would undo the escape.
+function escapePipes(text: string): string {
+    return text.replace(/\\+\|?|\|/g, (match) =>
+        match.endsWith("|") ? `${"\\".repeat((match.length - 1) * 2)}\\|` : match,
+    )
+}
+
+// Only the header has to be as wide as the widest row. Padding every row would
+// let one wide row multiply the size of all the others.
+function pipeTable(rows: string[][]): string {
+    const width = rows.reduce((max, row) => Math.max(max, row.length), 0)
+    const [header = [], ...body] = rows
+    const paddedHeader = [...header, ...new Array<string>(width - header.length).fill("")]
+    const lines = [paddedHeader, ...body].map(
+        (row) => `| ${row.map((cell) => escapePipes(collapseWhitespace(cell))).join(" | ")} |`,
+    )
+    lines.splice(1, 0, `|${" --- |".repeat(width)}`)
+    return lines.join("\n")
+}
+
+// For tables a pipe table can't express: one paragraph per row. The rows of a
+// nested table keep their own paragraphs instead of running together.
+function plainTextRows(rows: string[][]): string {
+    return rows
+        .map((row) => {
+            const cells = row.filter((cell) => cell.length > 0)
+            const hasOwnRows = cells.some((cell) => cell.includes("\n\n"))
+            return cells.join(hasOwnRows ? "\n\n" : " ")
+        })
+        .filter((row) => row.length > 0)
+        .join("\n\n")
+}
+
+const table: TagMapping = {
+    handler: (_, translateChildren, ctx) => {
+        if (ctx.preformatted) {
+            return translateChildren({ ...ctx, table: undefined, row: undefined })
+        }
+        if (ctx.table) {
+            ctx.table.hasNestedTable = true
+        }
+        const state: TableState = { rows: [], hasSpans: false, hasNestedTable: false }
+        // Cells go into the state; what's left is the caption.
+        const caption = translateChildren({ ...ctx, table: state, row: undefined, list: undefined }).trim()
+        let body = ""
+        if (state.rows.some((row) => row.some((cell) => cell.length > 0))) {
+            if (state.hasNestedTable) {
+                body = plainTextRows(state.rows.map((row) => row.map(collapseParagraphs)))
+            } else if (state.hasSpans || ctx.singleLine) {
+                body = plainTextRows(state.rows.map((row) => row.map(collapseWhitespace)))
+            } else {
+                body = pipeTable(state.rows)
+            }
+        }
+        return [caption, body].filter((part) => part.length > 0).map((part) => `${part}\n\n`).join("")
+    },
+    display: "block",
+}
+
+const tableRow: TagMapping = {
+    handler: (node, translateChildren, ctx) => {
+        if (ctx.preformatted || !ctx.table) {
+            return structural.handler(node, translateChildren, ctx)
+        }
+        const row: string[] = []
+        const outsideCells = translateChildren({ ...ctx, row })
+        if (row.length > 0) {
+            ctx.table.rows.push(row)
+        }
+        return outsideCells
+    },
+    display: "block",
+}
+
+const tableCell: TagMapping = {
+    handler: (node, translateChildren, ctx) => {
+        if (ctx.preformatted || !ctx.table || !ctx.row) {
+            return structural.handler(node, translateChildren, ctx)
+        }
+        if (hasSpan(node)) {
+            ctx.table.hasSpans = true
+        }
+        ctx.row.push(translateChildren({ ...ctx, row: undefined, singleLine: true }).trim())
+        return ""
+    },
+    display: "block",
+}
+
 function formatDestination(url: string): string {
     // Browsers drop newlines and tabs in URLs. A space needs the <...> form.
     const cleaned = url.replace(/[\t\r\n]/g, "")
@@ -226,6 +334,16 @@ export const HTML_MAPPINGS: Record<string, TagMapping> = {
     MENU: list(false),
     OL: list(true),
     LI: listItem,
+
+    // Tables
+    TABLE: table,
+    CAPTION: structural,
+    THEAD: structural,
+    TBODY: structural,
+    TFOOT: structural,
+    TR: tableRow,
+    TH: tableCell,
+    TD: tableCell,
 
     // Structural elements
     HTML: structural,

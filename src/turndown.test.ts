@@ -74,6 +74,8 @@ describe("differs from Turndown on purpose", () => {
         ["link titles are left out", `<a href="/b" title="t">x</a>`, "[x](/b)"],
         ["empty list items are left out", "<ul><li>a</li><li></li><li>b</li></ul>", "- a\n- b"],
         ["a list directly inside a list is nested", "<ul><li>a</li><ul><li>b</li></ul></ul>", "- a\n  - b"],
+        ["tables: Turndown has no table support without a plugin",
+            "<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>", "| A | B |\n| --- | --- |\n| 1 | 2 |"],
     ]
 
     it.each(cases)("%s", (_name, html, expected) => {
