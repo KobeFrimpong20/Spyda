@@ -53,7 +53,6 @@ describe("structural tags", () => {
     const cases: Array<[string, string, string]> = [
         ["separates sibling divs", "<div>a</div><div>b</div>", "a\n\nb"],
         ["separates sections and articles", "<section>a</section><article>b</article>", "a\n\nb"],
-        ["separates list items", "<ul><li>a</li><li>b</li></ul>", "a\n\nb"],
         ["separates definition lists", "<dl><dt>term</dt><dd>meaning</dd></dl>", "term\n\nmeaning"],
         ["does not stack blank lines when nested", "<main><div><div>a</div></div><div>b</div></main>", "a\n\nb"],
         ["adds nothing for empty tags", "<div>a</div><div></div><div> \n </div><div>b</div>", "a\n\nb"],
@@ -154,6 +153,51 @@ describe("links", () => {
         ["in a heading", `<h2><a href="/b">x</a></h2>`, "## [x](/b)"],
         ["only text inside pre", `<pre>a <a href="/b">[b]</a></pre>`, "```\na [b]\n```"],
         ["only text inside code", `<code><a href="/b">b[]</a></code>`, "`b[]`"],
+    ]
+
+    it.each(cases)("%s", (_name, html, expected) => {
+        expect(translate(html).markdown).toBe(expected)
+    })
+})
+
+describe("lists", () => {
+    const cases: Array<[string, string, string]> = [
+        ["unordered", "<ul><li>a</li><li>b</li></ul>", "- a\n- b"],
+        ["ordered", "<ol><li>a</li><li>b</li></ol>", "1. a\n2. b"],
+        ["start attribute", `<ol start="9"><li>a</li><li>b</li></ol>`, "9. a\n10. b"],
+        ["start at zero", `<ol start="0"><li>a</li></ol>`, "0. a"],
+        ["invalid start falls back to 1", `<ol start="x"><li>a</li></ol>`, "1. a"],
+        ["negative start falls back to 1", `<ol start="-3"><li>a</li></ol>`, "1. a"],
+        ["nested unordered", "<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li><li>d</li></ul>",
+            "- a\n  - b\n    - c\n- d"],
+        ["nested in ordered lines up with the text", `<ol start="10"><li>a<ul><li>b</li></ul></li><li>c</li></ol>`,
+            "10. a\n    - b\n11. c"],
+        ["each ordered list counts on its own", "<ol><li>a<ol><li>b</li><li>c</li></ol></li><li>d</li></ol>",
+            "1. a\n   1. b\n   2. c\n2. d"],
+        ["nested list not starting at 1 needs a blank line", `<ul><li>a<ol start="3"><li>b</li></ol></li></ul>`,
+            "- a\n\n  3. b"],
+        ["text after a nested list stays in the item", "<ul><li>a<ul><li>b</li></ul>c</li></ul>", "- a\n  - b\n\n  c"],
+        ["list directly inside a list", "<ul><li>a</li><ul><li>b</li><li>c</li></ul><li>d</li></ul>",
+            "- a\n  - b\n  - c\n- d"],
+        ["one paragraph per item stays tight", "<ul><li><p>a</p></li><li><p>b</p></li></ul>", "- a\n- b"],
+        ["several paragraphs stay in the item", "<ul><li><p>a</p><p>b</p></li><li>c</li></ul>", "- a\n\n  b\n- c"],
+        ["line break stays in the item", "<ul><li>a<br>b</li></ul>", "- a\n  b"],
+        ["code block stays in the item, content exact", "<ol><li>a<pre>  x\n\n    y</pre></li></ol>",
+            "1. a\n\n   ```\n     x\n\n       y\n   ```"],
+        ["blockquote in an item", "<ul><li><blockquote><p>a</p><p>b</p></blockquote></li></ul>", "- > a\n  > \n  > b"],
+        ["list in a blockquote", "<blockquote><ul><li>a<ul><li>b</li></ul></li></ul></blockquote>", "> - a\n>   - b"],
+        ["empty list gives nothing", "<p>a</p><ul> </ul><ul><li></li></ul><p>b</p>", "a\n\nb"],
+        ["empty items are left out but keep their number", "<ol><li>a</li><li> </li><li>c</li></ol>", "1. a\n3. c"],
+        ["whitespace and invisible siblings between items",
+            "<ul>\n  <li>a</li>\n  <script>x()</script>\n  <style>p{}</style>\n  <li>\n    b\n  </li>\n</ul>", "- a\n- b"],
+        ["omitted closing tags", "<ul><li>a<li>b</ul>", "- a\n- b"],
+        ["separates from what surrounds it", "a<ul><li>b</li></ul>c", "a\n\n- b\n\nc"],
+        ["other content directly in the list keeps its place", "<ul><h3>x</h3><li>a</li><h3>y</h3><li>b</li></ul>",
+            "### x\n\n- a\n\n### y\n\n- b"],
+        ["item outside a list", "<li>a</li><li>b</li>", "- a\n- b"],
+        ["links in items", `<ul><li><a href="/a">a</a></li><li><a href="/b">b</a></li></ul>`, "- [a](/a)\n- [b](/b)"],
+        ["becomes text inside a link", `<a href="/b"><ul><li>a</li><li>b</li></ul></a>`, "[a b](/b)"],
+        ["adds nothing inside pre", "<pre><ul><li>a\n</li><li>b</li></ul></pre>", "```\na\nb\n```"],
     ]
 
     it.each(cases)("%s", (_name, html, expected) => {

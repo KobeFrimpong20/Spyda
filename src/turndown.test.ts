@@ -41,12 +41,34 @@ describe("matches Turndown", () => {
     })
 })
 
+// Turndown pads markers to four columns ("-   a"); Spyda uses one space.
+describe("matches Turndown apart from marker padding", () => {
+    const cases = [
+        "<ul><li>a</li><li>b</li></ul>",
+        "<ul>\n<li>a</li>\n<li>b</li>\n</ul>",
+        `<ol start="3"><li>a</li><li>b</li></ol>`,
+        "<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li><li>d</li></ul>",
+        "a<ul><li>b</li></ul>c",
+        "<ul><li><b>a</b> b</li></ul>",
+    ]
+
+    it.each(cases)("%s", (html) => {
+        const expected = turndown.turndown(html).replace(
+            /^( *)(-|\d+\.) +/gm,
+            (_, indent: string, marker: string) => `${" ".repeat(indent.length / 2)}${marker} `,
+        )
+        expect(translate(html).markdown).toBe(expected)
+    })
+})
+
 describe("differs from Turndown on purpose", () => {
     const cases: Array<[string, string, string]> = [
         ["scripts are dropped, not kept as text", "<div>a</div><script>x()</script><div>b</div>", "a\n\nb"],
         ["blocks in a link become one line, since link text can't hold a blank line",
             `<a href="/b"><h3>a</h3><p>b</p></a>`, "[a b](/b)"],
         ["link titles are left out", `<a href="/b" title="t">x</a>`, "[x](/b)"],
+        ["empty list items are left out", "<ul><li>a</li><li></li><li>b</li></ul>", "- a\n- b"],
+        ["a list directly inside a list is nested", "<ul><li>a</li><ul><li>b</li></ul></ul>", "- a\n  - b"],
     ]
 
     it.each(cases)("%s", (_name, html, expected) => {
