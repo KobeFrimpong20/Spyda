@@ -54,6 +54,8 @@ result.markdown
 | `<pre>`, `<pre><code>` | fenced code block, with whitespace kept exactly |
 | `<blockquote>` | `> quote` |
 | `<br>`, `<hr>` | line break, `---` |
+| `<div>`, `<section>`, `<article>`, `<li>`, `<dt>`, `<dd>` and other structural tags | contents as a separate block |
+| unknown tags | contents only |
 | `<script>`, `<style>`, `<title>`, `<template>` | dropped from the body |
 
 ## Running it
@@ -78,7 +80,7 @@ npm run typecheck
 
 ## Roadmap
 
-- [ ] Block handling for `<div>`, `<section>`, `<li>` and other structural tags
+- [x] Block handling for `<div>`, `<section>`, `<li>` and other structural tags
 - [ ] Separate inline content from a following block (`<b>x</b><p>y</p>`)
 - [ ] Prefix every line of a blockquote with `>`
 - [ ] Lists, links, images and tables
