@@ -23,6 +23,9 @@ const PARSE_OPTIONS = {
 
 export interface TranslateResult {
     title: string | null
+    description: string | null
+    siteName: string | null
+    jsonLd: object[] | null // one entry per valid JSON-LD script
     markdown: string
 }
 
@@ -30,6 +33,9 @@ export function translate(html: string): TranslateResult {
     const root = parse(html, PARSE_OPTIONS)
     return {
         title: extractTitle(root),
+        description: extractMeta(root, "name", "description"),
+        siteName: extractMeta(root, "property", "og:site_name"),
+        jsonLd: extractJsonLd(root),
         markdown: translateNode(root, {}).trim(),
     }
 }
@@ -43,6 +49,38 @@ function extractTitle(root: HTMLElement): string | null {
     }
     const text = titleEl.text.replace(/\s+/g, " ").trim()
     return text.length > 0 ? text : null
+}
+
+function extractMeta(root: HTMLElement, attribute: "name" | "property", key: string): string | null {
+    for (const el of root.querySelectorAll("meta")) {
+        if (el.getAttribute(attribute)?.trim().toLowerCase() !== key || el.closest("template")) {
+            continue
+        }
+        const content = collapseWhitespace(el.getAttribute("content") ?? "").trim()
+        if (content.length > 0) {
+            return content
+        }
+    }
+    return null
+}
+
+function extractJsonLd(root: HTMLElement): object[] | null {
+    const blocks: object[] = []
+    for (const el of root.querySelectorAll("script")) {
+        const type = el.getAttribute("type")?.split(";")[0]?.trim().toLowerCase()
+        if (type !== "application/ld+json" || el.closest("template")) {
+            continue
+        }
+        try {
+            const value: unknown = JSON.parse(el.rawText)
+            if (typeof value === "object" && value !== null) {
+                blocks.push(value)
+            }
+        } catch {
+            // Malformed JSON-LD is common in the wild; skip the block.
+        }
+    }
+    return blocks.length > 0 ? blocks : null
 }
 
 function getMapping(node: Node | undefined): TagMapping | undefined {

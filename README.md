@@ -39,7 +39,13 @@ result.markdown
 // ```
 ```
 
-`title` is `null` when the page has no title.
+`title` is `null` when the page has no title. The result also has these fields, each `null` when absent:
+
+| Field | Source |
+|---|---|
+| `description` | `<meta name="description">` |
+| `siteName` | `<meta property="og:site_name">` |
+| `jsonLd` | array with the parsed content of each `<script type="application/ld+json">`; malformed ones are skipped |
 
 ### Supported elements
 
@@ -94,6 +100,6 @@ npm run typecheck
 - [x] Images
 - [x] Tables
 - [ ] Depth limit for very deeply nested HTML
-- [ ] Page metadata: `<meta name="description">`, `og:site_name`, JSON-LD
+- [x] Page metadata: `<meta name="description">`, `og:site_name`, JSON-LD
 - [ ] Writer: Markdown files with frontmatter
 - [ ] Fetching and crawling: URL queue, deduplication, retries, rate limits, `robots.txt`
